@@ -1,0 +1,5 @@
+// the real server code on this computer, with the stand-in for Google (test only)
+import http from 'node:http';import {Accounts} from '../src/accounts.js';import {sqlOn} from './db.js';import {fakeGoogle} from './google.js';import fs from 'node:fs';
+const f='/tmp/acclocal.db';if(!process.env.KEEP)try{fs.unlinkSync(f);}catch(e){}const env={GOOGLE_CLIENT_ID:'c',GOOGLE_CLIENT_SECRET:'s',ADMIN_KEY:'0123456789abcdefXYZ'},G=await fakeGoogle('c','s',Date.now),A=new Accounts(sqlOn(f),env,{fetch:G.fetch});
+http.createServer((q,r)=>{const b=[];q.on('data',d=>b.push(d));q.on('end',async()=>{if(q.url.startsWith('/_consent?')){const u=new URL('http://x'+q.url);r.end(G.consent(u.searchParams.get('u'),u.searchParams.get('sub')));return;}
+ const a=await A.handle(new Request('http://localhost:8787'+q.url,{method:q.method,headers:q.headers,body:b.length?Buffer.concat(b):undefined}),'ip');if(a.status>=400)console.log(q.method,q.url.slice(0,30),a.status,(await a.clone().text()).slice(0,90));r.writeHead(a.status,Object.fromEntries(a.headers));r.end(Buffer.from(await a.arrayBuffer()));});}).listen(8787);
